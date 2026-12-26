@@ -1,1 +1,74 @@
-{"name":"amharic-subs","private":true,"version":"1.0.0","type":"module","scripts":{"dev":"vite","build":"vite build","preview":"vite preview"},"dependencies":{"@supabase/supabase-js":"^2.45.0","lucide-react":"^1.77.0","mediabunny":"^1.66.2","react":"^18.3.1","react-dom":"^18.3.1"},"devDependencies":{"@vitejs/plugin-react":"^4.3.1","vite":"^5.4.0"}}
+{
+  "name": "amharic-subs",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "desktop": "vite build && electron .",
+    "dist:win": "vite build && electron-builder --win --x64 --publish never"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.3",
+    "@supabase/supabase-js": "^2.45.0",
+    "lucide-react": "^1.77.0",
+    "mediabunny": "^1.66.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@vitejs/plugin-react": "^4.3.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "vite": "^5.4.0"
+  },
+  "description": "Amharic subtitles: transcribe, edit and export",
+  "author": "Amharic Subtitles",
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "com.amharicsubs.app",
+    "productName": "Amharic Subtitles",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Amharic-Subtitles-Setup-${version}.${ext}",
+      "shortcutName": "Amharic Subtitles"
+    },
+    "portable": {
+      "artifactName": "Amharic-Subtitles-Portable-${version}.${ext}"
+    }
+  }
+}

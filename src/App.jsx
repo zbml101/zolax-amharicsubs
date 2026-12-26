@@ -1,9 +1,10 @@
 import {Fragment, memo, useCallback, useEffect, useRef, useState} from "react";
-import {Check, Download, Eye, EyeOff, Film, LayoutDashboard, Loader2, LogOut, Maximize2, Merge, Mic, Palette, Play, Plus, Scissors, Search, Server, Sparkles, Trash2, UploadCloud, Wrench, ArrowLeft} from "lucide-react";
+import {Check, Download, Eye, EyeOff, Film, LayoutDashboard, Loader2, LogOut, Maximize2, Merge, Mic, Palette, Play, Plus, Scissors, Search, Server, Smartphone, Sparkles, Trash2, UploadCloud, Wrench, ArrowLeft} from "lucide-react";
 import {supabase} from "./supabase";
 import {toChunks} from "./audio";
 import {toSrt, toVtt, toAss, toTxt, download, downloadBlob, wordsOf, split, DEF_STYLE, RATIOS} from "./subs";
 import {burnVideo} from "./burn";
+import {useInstall} from "./install";
 
 const ls = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
@@ -21,6 +22,7 @@ export default function App() {
 function Logo() { return <div className="logo"><span className="mark am">ን</span><span className="am">ንዑስ ጽሑፍ</span></div>; }
 
 function Login() {
+  const inst = useInstall();
   const [email, setEmail] = useState(""), [password, setPassword] = useState(""), [mode, setMode] = useState("in"), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false), [show, setShow] = useState(false);
   const go = async (e) => {
     e.preventDefault(); setMsg(""); setBusy(true);
@@ -36,6 +38,7 @@ function Login() {
         <h1 className="up" style={{"--i": 1}}>Subtitles that speak <em>Amharic</em>, word by word.</h1>
         <p className="lead up" style={{"--i": 2}}>Upload a video or audio file, get timed Amharic subtitles, polish them, and export for YouTube, TikTok and Reels.</p>
         <div className="demo am up" style={{"--i": 3}}>{["እንኳን", "ደህና", "መጡ"].map((w, i) => <span key={w} style={{"--i": i}}>{w} </span>)}</div>
+        {inst.canInstall && <button type="button" className="btn up" style={{"--i": 4}} onClick={inst.install}><Smartphone size={18}/>Install the app on this phone</button>}
         <ul className="feats up" style={{"--i": 4}}><li><Mic size={16}/>Amharic speech recognition</li><li><Palette size={16}/>Karaoke word colours</li><li><Film size={16}/>9:16 and 16:9 export</li></ul>
       </section>
       <form className="auth-card glass up" style={{"--i": 2}} onSubmit={go}>
@@ -51,13 +54,23 @@ function Login() {
   );
 }
 
+// A sleeping free server wakes up when it is visited. Wait for it to answer.
+async function wake(url, ms = 240000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    try { const j = await (await fetch(url.replace(/\/$/, "") + "/health")).json(); if (j.ok) return; } catch {}
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+  throw new Error("The speech server is not responding. If it runs on Colab, run the notebook again.");
+}
+
 const hue = (t) => [...t].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
 
 function Workspace() {
   const [projects, setProjects] = useState(null), [open, setOpen] = useState(null), [media, setMedia] = useState(null);
   const [status, setStatus] = useState(""), [pct, setPct] = useState(0), [busy, setBusy] = useState(false), [over, setOver] = useState(false), [q, setQ] = useState("");
   const [url, setUrl] = useState(ls("asr_url") || import.meta.env.VITE_ASR_URL || ""), [token, setToken] = useState(ls("asr_token") || import.meta.env.VITE_ASR_TOKEN || ""), [ping, setPing] = useState("");
-  const [srv, setSrv] = useState(!url), fileRef = useRef(null);
+  const [srv, setSrv] = useState(!url), fileRef = useRef(null), inst = useInstall();
   const keep = (k, v, set) => { set(v); setPing(""); try { localStorage.setItem(k, v); } catch {} };
   const test = async () => { setPing("Checking…"); try { const r = await fetch(url.replace(/\/$/, "") + "/health"); const j = await r.json(); setPing(j.ok ? "Ready (" + j.device + ")" : "Not ready"); } catch { setPing("Not reachable"); } };
   const load = async () => { const {data} = await supabase.from("projects").select("id,title,updated_at").order("updated_at", {ascending: false}); setProjects(data || []); };
@@ -66,7 +79,10 @@ function Workspace() {
   const create = async (file) => {
     if (!file) return; if (!url) { setStatus("Enter the transcription server address first."); return; } setBusy(true); setStatus("Preparing audio…"); setPct(4);
     try {
+      const woke = wake(url).then(() => null, (e) => e);   // wakes a sleeping server while the audio is prepared
       const chunks = await toChunks(file), cues = [];
+      setStatus("Waking the speech server…"); setPct(8);
+      const wakeErr = await woke; if (wakeErr) throw wakeErr;
       for (let i = 0; i < chunks.length; i++) {
         setStatus(`Transcribing part ${i + 1} of ${chunks.length}…`); setPct(10 + Math.round(85 * i / chunks.length));
         const fd = new FormData(); fd.append("file", chunks[i].blob, "a.wav");
@@ -95,12 +111,14 @@ function Workspace() {
           <button className="nav on"><LayoutDashboard size={18}/><span>Dashboard</span></button>
           <button className="nav" onClick={() => fileRef.current.click()}><Plus size={18}/><span>New project</span></button>
           <button className="nav" onClick={() => setSrv(!srv)}><Server size={18}/><span>Server</span></button>
+          {inst.canInstall && <button className="nav install" onClick={inst.install}><Smartphone size={18}/><span>Install app</span></button>}
         </nav>
         <div className="side-foot"><span className={"pill " + (ready ? "ok" : "warn")}><i className="dot"/>{ready ? "Server ready" : "Server offline"}</span>
           <button className="nav" onClick={() => supabase.auth.signOut()}><LogOut size={18}/><span>Sign out</span></button></div>
       </aside>
       <main className="dash">
-        <div className="up"><p className="eyebrow">Dashboard</p><h1>Welcome back <em className="am">ሰላም</em></h1></div>
+        <div className="up">{inst.ios && <p className="hint">Add this app to your iPhone: tap Share, then Add to Home Screen.</p>}
+        <p className="eyebrow">Dashboard</p><h1>Welcome back <em className="am">ሰላም</em></h1></div>
         <div className="stats">
           <div className="glass stat up" style={{"--i": 1}}><span>Projects</span><b>{projects ? projects.length : "–"}</b></div>
           <div className="glass stat up" style={{"--i": 2}}><span>Last edited</span><b>{projects?.[0] ? new Date(projects[0].updated_at).toLocaleDateString() : "–"}</b></div>
@@ -109,7 +127,8 @@ function Workspace() {
         {srv && <div className="glass srv up"><h3>Transcription server</h3><p className="hint">Paste the address your Colab notebook prints. It changes each session.</p>
           <input value={url} onChange={(e) => keep("asr_url", e.target.value, setUrl)} placeholder="https://xxxx.trycloudflare.com" disabled={busy}/>
           <input type="password" value={token} onChange={(e) => keep("asr_token", e.target.value, setToken)} placeholder="Access token (only if you set one)" disabled={busy}/>
-          <div className="row"><button className="btn" onClick={test} disabled={busy || !url}>Test connection</button>{ping && <span className={"pill " + (ready ? "ok" : "warn")}>{ping}</span>}</div></div>}
+          <div className="row"><button className="btn" onClick={test} disabled={busy || !url}>Test connection</button>{ping && <span className={"pill " + (ready ? "ok" : "warn")}>{ping}</span>}</div>
+          {ping && !ready && <p className="hint">A Colab server stops after a while and its address changes. For a server that stays online, use the free Hugging Face Space (see the README).</p>}</div>}
         <input ref={fileRef} hidden type="file" accept="video/*,audio/*" onChange={(e) => { create(e.target.files[0]); e.target.value = ""; }}/>
         <div className={"drop up" + (over ? " over" : "") + (busy ? " busy" : "")} style={{"--i": 4}} onClick={() => !busy && fileRef.current.click()}
           onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); if (!busy) create(e.dataTransfer.files[0]); }}>

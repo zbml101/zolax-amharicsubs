@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+python-multipart
+soundfile
+silero-vad
+transformers
+accelerate
+huggingface_hub
+pyctcdecode
+kenlm

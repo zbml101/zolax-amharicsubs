@@ -1,0 +1,15 @@
+FROM python:3.11-slim
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential libsndfile1 && rm -rf /var/lib/apt/lists/*
+RUN useradd -m -u 1000 user
+USER user
+ENV HOME=/home/user PATH=/home/user/.local/bin:$PATH HF_HOME=/home/user/.cache/huggingface
+WORKDIR /home/user/app
+# CPU-only PyTorch (the free Space has no GPU)
+RUN pip install --no-cache-dir torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+COPY --chown=user requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+# download the model once while building, so the server starts fast
+RUN python -c "from huggingface_hub import snapshot_download; snapshot_download('snapwre/hohe-asr-amharic')"
+COPY --chown=user server.py .
+EXPOSE 7860
+CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "7860"]

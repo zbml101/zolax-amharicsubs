@@ -41,11 +41,23 @@ Style: Default,${st.font},${fs},${assColor(st.hl)},${assColor(st.base)},${st.bg 
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 ` + c.map((x) => `Dialogue: 0,${ass(x.start)},${ass(x.end)},Default,,0,0,0,,{\\an5\\pos(${Math.round(w / 2)},${Math.round(Y(x, st) * h / 100)})}${karaoke(x)}`).join("\n") + "\n"; };
 export const toTxt = (c) => c.map((x) => x.text).join("\n");
-export function download(name, text, type) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob(["\ufeff" + text], {type: type + ";charset=utf-8"}));
-  a.download = name; a.click(); URL.revokeObjectURL(a.href);
-}
-export function downloadBlob(name, blob) {
+// Saves a file. In the Android app (Capacitor) it writes the file and opens the Share/Save sheet.
+export async function saveBlob(name, blob) {
+  name = name.replace(/[\\/:*?"<>|]/g, "_");
+  if (window.Capacitor?.isNativePlatform?.()) {
+    const [{Filesystem, Directory}, {Share}] = await Promise.all([import("@capacitor/filesystem"), import("@capacitor/share")]);
+    const b64 = (b) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.readAsDataURL(b); });
+    const step = 3 * 1024 * 1024;   // multiple of 3 so the base64 pieces join cleanly
+    try { await Filesystem.deleteFile({path: name, directory: Directory.Cache}); } catch {}
+    for (let o = 0; o < blob.size; o += step) {
+      const data = await b64(blob.slice(o, o + step));
+      if (o === 0) await Filesystem.writeFile({path: name, data, directory: Directory.Cache}); else await Filesystem.appendFile({path: name, data, directory: Directory.Cache});
+    }
+    const {uri} = await Filesystem.getUri({path: name, directory: Directory.Cache});
+    await Share.share({title: name, url: uri, dialogTitle: "Save or share"});
+    return;
+  }
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+export const download = (name, text, type) => saveBlob(name, new Blob(["\ufeff" + text], {type: type + ";charset=utf-8"}));
+export const downloadBlob = (name, blob) => saveBlob(name, blob);

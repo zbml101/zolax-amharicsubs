@@ -13,6 +13,7 @@ from transformers import AutoModelForCTC, AutoProcessor
 MODEL = os.getenv("MODEL_ID", "snapwre/hohe-asr-amharic")
 TOKEN = os.getenv("ASR_TOKEN", "")
 dev = "cuda" if torch.cuda.is_available() else "cpu"
+torch.set_num_threads(os.cpu_count() or 2)
 proc = AutoProcessor.from_pretrained(MODEL)
 model = AutoModelForCTC.from_pretrained(MODEL).to(dev).eval()
 vad = load_silero_vad()
