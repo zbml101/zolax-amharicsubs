@@ -1,1 +1,35 @@
-
+# Builds the Windows app (installer + portable .exe) in the cloud, for free, on every push to main.
+# Uses the same secrets and variable as the Android workflow:
+#   Secrets: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY   Variable: ASR_URL (optional)
+# Download the files from the repo's Releases page (tag windows-latest) or from the run's Artifacts.
+name: build-windows-app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install
+      - run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_ASR_URL: ${{ vars.ASR_URL }}
+      - run: npx electron-builder --win --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amharic-subs-windows
+          path: release/*.exe
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-latest
+          name: Windows app (latest)
+          files: release/*.exe

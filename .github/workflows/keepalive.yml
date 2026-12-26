@@ -1,0 +1,13 @@
+# Opens the speech server every 30 minutes so a free Hugging Face Space does not go to sleep.
+# Setup: GitHub repo > Settings > Secrets and variables > Actions > Variables > New variable
+#   Name: ASR_URL   Value: https://USERNAME-SPACENAME.hf.space
+name: keep-speech-server-awake
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -sS --max-time 120 "${{ vars.ASR_URL }}/health" || echo "server not ready yet"

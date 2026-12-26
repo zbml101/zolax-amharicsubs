@@ -1,0 +1,44 @@
+# Builds the Android app (APK) in the cloud, for free, every time you push to main.
+# Setup: repo > Settings > Secrets and variables > Actions
+#   Secrets:   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
+#   Variables: ASR_URL (your speech server address, optional)
+# Then download the APK from the "Releases" page (tag apk-latest) or from the run's Artifacts.
+name: build-android-apk
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: npm install
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: 1   # the Windows app tools are not needed for Android
+      - run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_ASR_URL: ${{ vars.ASR_URL }}
+      - run: npx cap sync android
+      - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amharic-subs-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: Android app (latest)
+          files: android/app/build/outputs/apk/debug/app-debug.apk
